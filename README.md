@@ -4,11 +4,10 @@
 
 ## 在线访问
 
-开启 GitHub Pages 后地址为：
-
-```
-https://<你的GitHub用户名>.github.io/dial-clock/
-```
+| 入口 | 地址 | 说明 |
+| --- | --- | --- |
+| 国内可访问（推荐日常用） | https://dial-clock.app.workbuddy.host/?sharecode=AJ5CG7S63J | 同一份页面，国内网络可直接打开 |
+| GitHub Pages | https://casey8802.github.io/dial-clock/ | 仓库托管地址，国内部分网络可能打不开 |
 
 ## 数据怎么存
 
