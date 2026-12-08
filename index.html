@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圆盘时钟 · 昼夜联动面板</title>
+<style>
+  :root{
+    --text:#131a26;
+    --muted:#68738a;
+    --line:rgba(19,26,38,.11);
+    --gold:#b5761a;
+    --indigo:#4157c9;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 14px 32px rgba(16,24,40,.07);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(255,183,77,.10), transparent 60%),
+      radial-gradient(900px 620px at 88% 6%, rgba(96,120,240,.08), transparent 62%),
+      #ffffff;
+    color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+  main{max-width:1440px;margin:0 auto;padding:28px 24px 40px}
+
+  /* ---------- 布局 ---------- */
+  .hero{max-width:1180px;margin:0 auto}
+  .hero-clocks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:start}
+  .world-section{margin-top:26px}
+  .section-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin:0 0 14px;font-size:17px;font-weight:700}
+  .section-title span{font-size:12.5px;font-weight:400;color:var(--muted)}
+  .world-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+
+  /* ---------- 时钟卡片 ---------- */
+  .clock-card{
+    --tick:#c3cbd9;--num:#33405a;--hand:#16203a;--second:#e0483d;
+    --mk:#f0a93b;--face:url(#faceDay);--face-stroke:rgba(19,26,38,.09);
+    --card-bg:#ffffff;--card-text:#131a26;--card-muted:#6d788c;--card-line:rgba(19,26,38,.10);
+    --badge-bg:#fdf2dc;--badge-text:#8f5f12;--badge-line:#f0d8a5;
+    --ctrl-bg:#f5f7fb;--ctrl-hover:#eceff6;--ctrl-line:rgba(19,26,38,.12);
+    --chip-bg:#eef1fb;--chip-text:#3d54c4;--eq:#a26a12;
+    --ring-base:rgba(19,26,38,.07);
+    position:relative;overflow:hidden;
+    border:1px solid var(--card-line);border-radius:22px;
+    padding:16px 14px 14px;text-align:center;
+    display:flex;flex-direction:column;height:100%;
+    background:var(--card-bg);color:var(--card-text);
+    box-shadow:var(--shadow);
+    transition:background .55s ease,color .55s ease,border-color .55s ease,transform .25s ease,box-shadow .3s ease;
+  }
+  .clock-card.night{
+    --tick:#3f4a5f;--num:#ccd6e8;--hand:#f7faff;--second:#ffc857;
+    --mk:#6f86ff;--face:url(#faceNight);--face-stroke:rgba(255,255,255,.10);
+    --card-bg:#0d1117;--card-text:#f1f5ff;--card-muted:#98a4ba;--card-line:rgba(255,255,255,.11);
+    --badge-bg:rgba(111,134,255,.16);--badge-text:#bcc8ff;--badge-line:rgba(111,134,255,.36);
+    --ctrl-bg:rgba(255,255,255,.07);--ctrl-hover:rgba(255,255,255,.13);--ctrl-line:rgba(255,255,255,.16);
+    --chip-bg:rgba(111,134,255,.18);--chip-text:#c2ccff;--eq:#e6c583;
+    --ring-base:rgba(255,255,255,.10);
+    background:var(--card-bg);
+    box-shadow:0 12px 30px rgba(9,13,22,.24);
+  }
+  .clock-card:hover{transform:translateY(-2px);box-shadow:0 18px 38px rgba(16,24,40,.13)}
+  .clock-card.night:hover{box-shadow:0 18px 38px rgba(9,13,22,.32)}
+  .clock-card.pulse{animation:pulse .65s ease}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(217,142,31,.45)}
+    100%{box-shadow:0 0 0 16px rgba(217,142,31,0)}
+  }
+  .card-top{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:26px}
+  .card-title{display:flex;align-items:center;justify-content:center;margin:6px 0 2px;min-height:34px}
+  .clock-card > .card-title:first-child{margin-top:0}
+  .num-badge{font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 9px;border-radius:8px;background:var(--ctrl-bg);color:var(--card-text);white-space:nowrap}
+  .card-name{font-size:15px;font-weight:700;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .dial-wrap{margin:6px auto 8px;width:100%;max-width:196px;flex:1 1 auto;display:flex;align-items:center;justify-content:center}
+  .clock-card.primary .dial-wrap{max-width:262px}
+  .clock-card.base .dial-wrap{max-width:336px}
+  .dial-svg{display:block;width:100%;height:auto;overflow:visible;user-select:none}
+  .dial-svg.interactive{cursor:grab;touch-action:none}
+  .dial-svg.interactive:active{cursor:grabbing}
+  .dial-face{fill:var(--face);stroke:var(--face-stroke);stroke-width:1.4}
+  .dial-svg .ticks line{stroke:var(--tick)}
+  .dial-svg .numerals text{fill:var(--num);font:600 13px "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .dial-svg .ring-label{fill:var(--card-muted);font:600 9px ui-monospace,Consolas,monospace;letter-spacing:.06em}
+  .dial-svg .hand{stroke:var(--hand);stroke-linecap:round}
+  .dial-svg .hand-second{stroke:var(--second)}
+  .dial-svg .pin{fill:var(--hand);stroke:var(--card-bg);stroke-width:1.4}
+  .arc-day{stroke:#eda63c;stroke-width:10;fill:none;opacity:.95}
+  .arc-night{stroke:#5a72e8;stroke-width:10;fill:none;opacity:.95}
+  .ring-base{stroke:var(--ring-base);stroke-width:10;fill:none}
+  .mk-circle{fill:var(--mk);stroke:var(--card-bg);stroke-width:2.4}
+  .mk-icon{fill:#10141d;font:800 12px system-ui,sans-serif}
+  .mk-moon{display:none}
+  .clock-card.night .mk-sun{display:none}
+  .clock-card.night .mk-moon{display:block}
+
+  .zone-hour,.zone-minute{fill:none;stroke-width:1.6;stroke-dasharray:4 6;opacity:0;transition:opacity .18s,stroke-width .18s;pointer-events:none}
+  .zone-hour{stroke:#e0a33a}
+  .zone-minute{stroke:#5a72e8}
+  .dial-svg.interactive:hover .zone-hour,.dial-svg.interactive:hover .zone-minute{opacity:.2}
+  .dial-svg.interactive .hand-hour,.dial-svg.interactive .hand-minute{transition:stroke-width .15s}
+  .dial-svg.interactive:hover .hand-hour{stroke-width:8.4}
+  .dial-svg.interactive:hover .hand-minute{stroke-width:5}
+  .dial-svg.interactive.hover-hour .hand-hour,.dial-svg.interactive.mode-hour .hand-hour{stroke-width:10}
+  .dial-svg.interactive.hover-minute .hand-minute,.dial-svg.interactive.mode-minute .hand-minute{stroke-width:6.4}
+  .dial-svg.interactive.hover-hour .zone-hour,.dial-svg.interactive.mode-hour .zone-hour{opacity:.9;stroke-width:2.6}
+  .dial-svg.interactive.hover-minute .zone-minute,.dial-svg.interactive.mode-minute .zone-minute{opacity:.9;stroke-width:2.6}
+  .hand-dot{fill:var(--hand);transition:fill .18s}
+  .dial-svg.interactive.hover-hour .hand-dot-hour,
+  .dial-svg.interactive.mode-hour .hand-dot-hour,
+  .dial-svg.interactive.hover-minute .hand-dot-minute,
+  .dial-svg.interactive.mode-minute .hand-dot-minute{fill:var(--mk)}
+
+  .digital{font:700 26px/1.15 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:0;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;justify-content:center;gap:7px;color:var(--card-text)}
+  .clock-card.primary .digital{font-size:32px}
+  .clock-card.base .digital{font-size:36px}
+  .ampm-tag{font:700 11px ui-monospace,Consolas,monospace;color:var(--card-muted);padding:2px 5px;border:1px solid var(--ctrl-line);border-radius:5px}
+  .meta-line{margin-top:5px;font-size:12px;color:var(--card-muted);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;min-height:20px}
+  .day-chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--chip-bg);color:var(--chip-text)}
+  .sub-note{margin-top:7px;font-size:11.5px;color:var(--card-muted);line-height:1.5}
+
+  .note-input{flex:1 1 auto;min-width:0;background:transparent;border:none;outline:none;color:var(--card-text);font-family:inherit;font-size:15px;font-weight:500;padding:3px 0;letter-spacing:.01em}
+  /* 世界钟顶部：备注当标题 */
+  .note-wrap{
+    position:relative;width:100%;border-radius:9px;
+    background:var(--ctrl-bg);border:1px solid transparent;
+    transition:background .2s,border-color .2s;
+  }
+  .note-wrap:focus-within{border-color:var(--mk)}
+  .note-wrap.has-value{background:transparent;border-color:transparent}
+  .note-hint{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:500;color:var(--card-muted);pointer-events:none;letter-spacing:0;
+  }
+  .note-wrap.has-value .note-hint{display:none}
+  .note-title{
+    display:block;width:100%;min-width:0;text-align:center;background:transparent;
+    border:none;border-radius:0;
+    color:var(--card-text);font-size:21px;font-weight:800;padding:5px 6px;
+    letter-spacing:.02em;line-height:1.3;
+  }
+  .note-wrap.has-value .note-title{color:var(--eq)}
+
+  /* ---------- 控件 ---------- */
+  .card-controls{margin-top:10px;padding-top:10px;border-top:1px solid var(--card-line)}
+  .offset-row{display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn{
+    border:1px solid var(--line);background:#ffffff;color:var(--text);
+    border-radius:9px;padding:6px 10px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;
+    transition:background .2s,border-color .2s,transform .1s;white-space:nowrap;
+  }
+  .btn:hover{background:#f4f6fa;border-color:rgba(19,26,38,.22)}
+  .btn:active{transform:scale(.95)}
+  .btn.gold{border-color:#f0d3a0;background:#fff4e0;color:#8a5b0e}
+  .btn.gold:hover{background:#ffe9c7}
+  .btn.round{width:28px;height:28px;padding:0;font-size:16px;line-height:1}
+  .clock-card .btn{border-color:var(--ctrl-line);background:var(--ctrl-bg);color:var(--card-text)}
+  .clock-card .btn:hover{background:var(--ctrl-hover);border-color:var(--ctrl-line)}
+  .num-input{
+    width:52px;text-align:center;background:var(--ctrl-bg);border:1px solid var(--ctrl-line);border-radius:8px;
+    color:var(--card-text);font:700 13px ui-monospace,Consolas,monospace;padding:5px 2px;outline:none;
+    -moz-appearance:textfield;appearance:textfield;
+  }
+  .num-input::-webkit-outer-spin-button,.num-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .num-input:focus{border-color:var(--mk)}
+  .unit{font-size:12px;color:var(--card-muted)}
+  .eq-line{margin-top:8px;font-size:11.5px;color:var(--eq);font-weight:600}
+
+  /* ---------- 拨动提示 ---------- */
+  .drag-tag{margin-top:9px;font-size:11.5px;font-weight:600;color:var(--card-muted);min-height:16px;text-align:center;line-height:1.4}
+  .offset-row .btn{flex:1 1 0}
+
+  /* ---------- 图例 ---------- */
+  .legend{margin-top:26px;padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 22px;font-size:12px;color:var(--muted);line-height:1.6}
+  .legend span{display:flex;align-items:center;gap:7px}
+  .backup-bar{
+    margin-top:14px;padding:12px 4px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    font-size:12px;color:var(--muted);
+  }
+  .bk-btn{
+    border:1px solid var(--line);background:#ffffff;color:var(--text);
+    border-radius:9px;padding:7px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+    transition:background .2s,border-color .2s,transform .1s;
+  }
+  .bk-btn:hover{background:#f4f6fa;border-color:rgba(19,26,38,.22)}
+  .bk-btn:active{transform:scale(.97)}
+  .bk-btn.primary{border-color:#f0d3a0;background:#fff4e0;color:#8a5b0e}
+  .bk-btn.primary:hover{background:#ffe9c7}
+  .bk-btn.done{border-color:#b7e0c8;background:#eaf8f0;color:#1f7a4d}
+  .bk-status{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+    font-size:11.5px;font-weight:600;background:#f1f3f7;color:#5b6478;border:1px solid rgba(19,26,38,.09);
+  }
+  .bk-status.on{background:#eaf8f0;color:#1f7a4d;border-color:#b7e0c8}
+  .bk-status.warn{background:#fff6e5;color:#8a5b0e;border-color:#f0d3a0}
+  .bk-hint code{font:600 11px ui-monospace,Consolas,monospace;background:#f1f3f7;border-radius:4px;padding:1px 4px}
+  .bk-hint{flex:1 1 100%;min-width:0;line-height:1.65;font-size:11.5px;margin-top:2px}
+  .sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+  .sw.day{background:#eda63c}
+  .sw.night{background:#0d1117}
+
+  /* ---------- 云端同步弹窗 ---------- */
+  dialog#ghDialog{
+    border:none;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));
+    box-shadow:0 24px 70px rgba(13,19,32,.28);color:#131a26;background:#fff;
+  }
+  dialog#ghDialog::backdrop{background:rgba(13,19,32,.42);backdrop-filter:blur(2px)}
+  .gh-form{padding:20px 22px 18px;font-size:13px}
+  .gh-form h3{margin:0 0 6px;font-size:16px;letter-spacing:.2px}
+  .gh-desc{margin:0 0 14px;font-size:12px;line-height:1.65;color:#5b6478}
+  .gh-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .gh-row span{flex:0 0 96px;font-size:12px;color:#5b6478;font-weight:600}
+  .gh-row input{
+    flex:1 1 auto;min-width:0;border:1px solid rgba(19,26,38,.16);border-radius:9px;
+    padding:8px 10px;font-family:inherit;font-size:13px;color:#131a26;background:#fbfcfe;
+  }
+  .gh-row input:focus{outline:none;border-color:#eda63c;background:#fff;box-shadow:0 0 0 3px rgba(237,166,60,.16)}
+  .gh-tip{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:#8a5b0e;background:#fff8ec;border:1px solid #f3dfbd;border-radius:9px;padding:9px 11px}
+  .gh-tip code{font:600 11px ui-monospace,Consolas,monospace;background:#fff;border-radius:4px;padding:1px 4px}
+  .gh-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .gh-msg{margin:12px 0 0;font-size:12px;line-height:1.6;min-height:18px;color:#5b6478}
+  .gh-msg.ok{color:#1f7a4d}
+  .gh-msg.err{color:#b23a3a}
+
+  @media(max-width:1080px){
+    .clock-card.primary .dial-wrap{max-width:236px}
+    .clock-card.base .dial-wrap{max-width:296px}
+  }
+  @media(max-width:640px){
+    main{padding:20px 14px 32px}
+    .hero-clocks{grid-template-columns:1fr}
+    .clock-card.primary .dial-wrap{max-width:228px}
+    .clock-card.base .dial-wrap{max-width:280px}
+    .note-title{font-size:18px}
+  }
+</style>
+</head>
+<body>
+
+<svg class="svg-defs" aria-hidden="true"><defs>
+  <linearGradient id="faceDay" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#fbfcfe"/><stop offset="100%" stop-color="#edf1f7"/>
+  </linearGradient>
+  <linearGradient id="faceNight" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#262e3d"/><stop offset="55%" stop-color="#151a23"/><stop offset="100%" stop-color="#070a0f"/>
+  </linearGradient>
+</defs></svg>
+
+<main>
+  <section class="hero">
+    <div class="hero-clocks">
+      <div id="slot1"></div>
+      <div id="slot2"></div>
+    </div>
+  </section>
+
+  <section class="world-section">
+    <div class="section-title">世界时钟 <span>默认时差按本机时区与常见城市预设，可直接改数字或用 ± 调整；基准钟一变，这里全部跟着变</span></div>
+    <div class="world-grid" id="worldGrid"></div>
+  </section>
+
+  <footer class="legend">
+    <span><i class="sw day"></i> 06:00–18:00 白天 · 白色时钟</span>
+    <span><i class="sw night"></i> 18:00–次日 06:00 夜晚 · 黑色时钟</span>
+    <span>外圈 = 24 小时昼夜环：00 时在上、06 右、12 下、18 左</span>
+    <span>基准钟表盘：抓住时针拖改小时 · 抓住分针拖改分钟 · 双击表盘回到现在</span>
+  </footer>
+
+  <div class="backup-bar">
+    <button class="bk-btn primary" id="btnGhSync">☁ 云端同步（GitHub）</button>
+    <button class="bk-btn primary" id="btnLinkData">🔗 关联 data.js（只需选一次）</button>
+    <button class="bk-btn" id="btnSaveData">⤓ 保存数据到文件夹</button>
+    <button class="bk-btn" id="btnSaveFile">⤓ 下载单文件</button>
+    <button class="bk-btn" id="btnCopyCfg">⧉ 复制配置文本</button>
+    <button class="bk-btn" id="btnImportCfg">⤒ 粘贴导入</button>
+    <span class="bk-status" id="autoState">自动保存未开启</span>
+    <span class="bk-hint" id="bkHint"></span>
+  </div>
+</main>
+
+<dialog id="ghDialog">
+  <div class="gh-form">
+    <h3>云端同步设置</h3>
+    <p class="gh-desc">填一次，之后每次改人名、改时差都会自动提交到你的 GitHub 仓库，换电脑打开同一个网址就能看到最新数据。</p>
+    <label class="gh-row"><span>GitHub 用户名</span><input id="ghOwner" type="text" autocomplete="off" spellcheck="false" placeholder="例如 casey-liu"></label>
+    <label class="gh-row"><span>仓库名</span><input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="例如 dial-clock"></label>
+    <label class="gh-row"><span>分支</span><input id="ghBranch" type="text" autocomplete="off" spellcheck="false" placeholder="main"></label>
+    <label class="gh-row"><span>数据文件路径</span><input id="ghPath" type="text" autocomplete="off" spellcheck="false" placeholder="data.js"></label>
+    <label class="gh-row"><span>访问令牌 Token</span><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_... 或 ghp_..."></label>
+    <p class="gh-tip">Token 只保存在<strong>这台电脑的这个浏览器</strong>里（localStorage），不会上传到别处。建议用 Fine-grained Token，只勾这一个仓库的 <code>Contents: Read and write</code>，到期时间设短一些；公用电脑上不要填。</p>
+    <div class="gh-actions">
+      <button type="button" class="bk-btn primary" id="ghSave">保存并立即同步</button>
+      <button type="button" class="bk-btn" id="ghTest">测试连接</button>
+      <button type="button" class="bk-btn" id="ghClear">关闭同步</button>
+      <button type="button" class="bk-btn" id="ghClose">收起</button>
+    </div>
+    <p class="gh-msg" id="ghMsg"></p>
+  </div>
+</dialog>
+
+<script src="./data.js" onerror="window.__DATA_MISSING__ = true"></script>
+<script id="embedded-config" type="application/json">{"v":1,"savedAt":0,"notes":{},"offsets":{},"baseOffsetMs":0}</script>
+
+<script>
+(function(){
+  'use strict';
+
+  var CX = 120, CY = 120, VB = 240;
+  var pad = function(n){ return String(n).padStart(2,'0'); };
+  var WEEK = ['日','一','二','三','四','五','六'];
+
+  function pt(r, deg){
+    var a = (deg - 90) * Math.PI / 180;
+    return [CX + r*Math.cos(a), CY + r*Math.sin(a)];
+  }
+  function arcPath(r, startDeg, endDeg){
+    var p1 = pt(r,startDeg), p2 = pt(r,endDeg);
+    var large = (endDeg - startDeg) > 180 ? 1 : 0;
+    return 'M '+p1[0].toFixed(2)+' '+p1[1].toFixed(2)+' A '+r+' '+r+' 0 '+large+' 1 '+p2[0].toFixed(2)+' '+p2[1].toFixed(2);
+  }
+  function norm(v, span){ return ((v % span) + span) % span; }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+  function fmtDate(d){ return (d.getMonth()+1)+'月'+d.getDate()+'日 周'+WEEK[d.getDay()]; }
+  function dayDiff(a,b){
+    var da = new Date(a.getFullYear(),a.getMonth(),a.getDate());
+    var db = new Date(b.getFullYear(),b.getMonth(),b.getDate());
+    return Math.round((da-db)/86400000);
+  }
+  function phase(d){
+    var h = d.getHours() + d.getMinutes()/60;
+    var isDay = h >= 6 && h < 18;
+    var label;
+    if(h < 5) label='深夜';
+    else if(h < 6) label='黎明';
+    else if(h < 9) label='清晨';
+    else if(h < 12) label='上午';
+    else if(h < 13) label='正午';
+    else if(h < 17) label='下午';
+    else if(h < 18) label='傍晚';
+    else if(h < 22) label='夜晚';
+    else label='深夜';
+    return {isDay:isDay, label:label};
+  }
+  function fmtDelta(ms){
+    var sign = ms >= 0 ? '+' : '−';
+    var total = Math.round(Math.abs(ms)/60000);
+    var h = Math.floor(total/60), m = total%60;
+    var s = sign;
+    if(h) s += h+' 小时';
+    if(m) s += (h?' ':'') + m+' 分';
+    if(!h && !m) s += '0 分';
+    return s;
+  }
+  function eqText(off){
+    if(Math.abs(off) < 0.001) return '= 与基准同步';
+    return '= 基准 ' + (off > 0 ? '+ ' : '− ') + Math.abs(off) + ' 小时';
+  }
+  function chipText(diff){
+    if(diff > 0) return '+' + diff + ' 天';
+    if(diff < 0) return '−' + Math.abs(diff) + ' 天';
+    return '当天';
+  }
+
+  /* ---------- 表盘 SVG ---------- */
+  function dialSVG(interactive){
+    var ticks = '', nums = '', i, p1, p2, p;
+    for(i=0;i<60;i++){
+      var isHour = i%5 === 0;
+      p1 = pt(isHour?72:77, i*6); p2 = pt(80, i*6);
+      ticks += '<line x1="'+p1[0].toFixed(2)+'" y1="'+p1[1].toFixed(2)+'" x2="'+p2[0].toFixed(2)+'" y2="'+p2[1].toFixed(2)+'" stroke-width="'+(isHour?2.4:0.9)+'"/>';
+    }
+    for(i=1;i<=12;i++){
+      p = pt(61, i*30);
+      nums += '<text x="'+p[0].toFixed(2)+'" y="'+p[1].toFixed(2)+'" text-anchor="middle" dy=".35em">'+i+'</text>';
+    }
+    var labels = [
+      {t:'00',d:0},{t:'06',d:90},{t:'12',d:180},{t:'18',d:270}
+    ].map(function(o){
+      var q = pt(112,o.d);
+      return '<text class="ring-label" x="'+q[0].toFixed(2)+'" y="'+q[1].toFixed(2)+'" text-anchor="middle" dy=".35em">'+o.t+'</text>';
+    }).join('');
+
+    var zones = interactive
+      ? '<g class="zones">'+
+          '<circle class="zone-hour" cx="120" cy="120" r="48"/>'+
+          '<circle class="zone-minute" cx="120" cy="120" r="64"/>'+
+        '</g>'
+      : '';
+
+    return '<svg class="dial-svg'+(interactive?' interactive':'')+'" viewBox="0 0 '+VB+' '+VB+'" role="img" aria-label="圆盘时钟">'+
+      '<circle class="ring-base" cx="'+CX+'" cy="'+CY+'" r="98"/>'+
+      '<path class="arc-day" d="'+arcPath(98,90,270)+'"/>'+
+      '<path class="arc-night" d="'+arcPath(98,270,450)+'"/>'+
+      labels+
+      '<g class="ring-marker" transform="translate(120,22)">'+
+        '<circle class="mk-circle" r="9"/>'+
+        '<text class="mk-icon mk-sun" text-anchor="middle" dy=".35em">☀</text>'+
+        '<text class="mk-icon mk-moon" text-anchor="middle" dy=".35em">☾</text>'+
+      '</g>'+
+      '<circle class="dial-face" cx="'+CX+'" cy="'+CY+'" r="82"/>'+
+      '<g class="ticks">'+ticks+'</g>'+
+      '<g class="numerals">'+nums+'</g>'+
+      zones+
+      '<g class="hands">'+
+        '<g class="hand-hour-g" transform="rotate(0 120 120)">'+
+          '<line class="hand hand-hour" x1="120" y1="130" x2="120" y2="72" stroke-width="7"/>'+
+          '<circle class="hand-dot hand-dot-hour" cx="120" cy="72" r="4.8"/>'+
+        '</g>'+
+        '<g class="hand-minute-g" transform="rotate(0 120 120)">'+
+          '<line class="hand hand-minute" x1="120" y1="132" x2="120" y2="56" stroke-width="4.2"/>'+
+          '<circle class="hand-dot hand-dot-minute" cx="120" cy="56" r="4"/>'+
+        '</g>'+
+        '<line class="hand hand-second" x1="120" y1="136" x2="120" y2="48" stroke-width="1.8" transform="rotate(0 120 120)"/>'+
+        '<circle class="pin" cx="120" cy="120" r="5.2"/>'+
+      '</g>'+
+    '</svg>';
+  }
+
+  /* ---------- 卡片构建 ---------- */
+  function makeView(cfg){
+    var el = document.createElement('div');
+    el.className = 'clock-card day' + (cfg.primary ? ' primary' : '') + (cfg.kind === 'base' ? ' base' : '');
+
+    var isWorld = cfg.kind === 'world';
+    var nameHTML = isWorld
+      ? '<div class="note-wrap'+(cfg.note ? ' has-value' : '')+'">'+
+          '<input class="note-input note-title" type="text" maxlength="24" value="'+esc(cfg.note)+'" aria-label="备注">'+
+          '<span class="note-hint">备注 · 填人名</span>'+
+        '</div>'
+      : '<div class="card-name">'+esc(cfg.name)+'</div>';
+
+    var controlsHTML = '';
+    if(cfg.kind === 'local'){
+      controlsHTML = '<div class="sub-note">跟随本机系统时间 · 独立走时<br>不参与其他时钟的 ±h 联动</div>';
+    } else if(cfg.kind === 'base'){
+      controlsHTML = '';
+    } else {
+      controlsHTML =
+        '<div class="card-controls">'+
+          '<div class="offset-row">'+
+            '<button class="btn round" data-act="minus" aria-label="减一小时">−</button>'+
+            '<input class="num-input" type="number" step="0.5" min="-24" max="24" value="'+cfg.offset+'" aria-label="相对基准小时差">'+
+            '<span class="unit">h</span>'+
+            '<button class="btn round" data-act="plus" aria-label="加一小时">+</button>'+
+          '</div>'+
+          '<div class="eq-line">'+eqText(cfg.offset)+'</div>'+
+        '</div>';
+    }
+
+    el.innerHTML =
+      (isWorld ? '' : '<div class="card-top"><span class="num-badge">No.'+cfg.no+'</span></div>')+
+      '<div class="card-title">'+nameHTML+'</div>'+
+      '<div class="dial-wrap">'+dialSVG(cfg.kind === 'base')+'</div>'+
+      '<div class="digital"><span class="hhmmss">00:00:00</span><span class="ampm-tag">AM</span></div>'+
+      '<div class="meta-line"><span class="phase-text">清晨</span><span class="date-text">—</span><span class="day-chip" style="display:none">当天</span></div>'+
+      controlsHTML;
+
+    var svg = el.querySelector('.dial-svg');
+    var refs = {
+      phaseText: el.querySelector('.phase-text'),
+      dateText: el.querySelector('.date-text'),
+      dayChip: el.querySelector('.day-chip'),
+      hhmmss: el.querySelector('.hhmmss'),
+      ampm: el.querySelector('.ampm-tag'),
+      hour: el.querySelector('.hand-hour-g'),
+      minute: el.querySelector('.hand-minute-g'),
+      second: el.querySelector('.hand-second'),
+      marker: el.querySelector('.ring-marker'),
+      eq: el.querySelector('.eq-line'),
+      numInput: el.querySelector('.num-input'),
+      noteInput: el.querySelector('.note-input')
+    };
+
+    if(refs.noteInput){
+      var syncFilled = function(){
+        var wrap = refs.noteInput.parentElement;
+        if(wrap && wrap.classList.contains('note-wrap')){
+          wrap.classList.toggle('has-value', !!refs.noteInput.value);
+        }
+      };
+      refs.noteInput.addEventListener('input', function(){
+        notes[cfg.no] = this.value;
+        persist();
+        syncFilled();
+        fitNote(this);
+      });
+      syncFilled();
+      fitNote(refs.noteInput);
+    }
+
+    var cache = {isDay:null, digital:'', ampm:'', phase:'', date:'', chip:''};
+    var firstPaint = true;
+    var view = {
+      cfg:cfg, el:el, svg:svg, refs:refs,
+      render:function(d, base){
+        var h=d.getHours(), m=d.getMinutes(), s=d.getSeconds(), ms=d.getMilliseconds();
+        refs.hour.setAttribute('transform','rotate('+((h%12 + m/60 + s/3600)*30).toFixed(3)+' 120 120)');
+        refs.minute.setAttribute('transform','rotate('+((m + s/60 + ms/60000)*6).toFixed(3)+' 120 120)');
+        refs.second.setAttribute('transform','rotate('+((s + ms/1000)*6).toFixed(3)+' 120 120)');
+        var q = pt(98, (h + m/60 + s/3600)*15);
+        refs.marker.setAttribute('transform','translate('+q[0].toFixed(2)+','+q[1].toFixed(2)+')');
+
+        var ph = phase(d);
+        if(ph.isDay !== cache.isDay){
+          if(firstPaint){
+            el.style.transition = 'none';
+            void el.offsetWidth;
+          }
+          cache.isDay = ph.isDay;
+          el.classList.toggle('day', ph.isDay);
+          el.classList.toggle('night', !ph.isDay);
+          if(firstPaint){
+            firstPaint = false;
+            requestAnimationFrame(function(){
+              requestAnimationFrame(function(){ el.style.transition = ''; });
+            });
+          }
+        }
+        if(ph.label !== cache.phase){ cache.phase = ph.label; refs.phaseText.textContent = ph.label; }
+        var dig = pad(h)+':'+pad(m)+':'+pad(s);
+        if(dig !== cache.digital){ cache.digital = dig; refs.hhmmss.textContent = dig; }
+        var ap = h < 12 ? 'AM' : 'PM';
+        if(ap !== cache.ampm){ cache.ampm = ap; refs.ampm.textContent = ap; }
+
+        var dateStr = fmtDate(d);
+        if(dateStr !== cache.date){ cache.date = dateStr; refs.dateText.textContent = dateStr; }
+        if(base){
+          var diff = dayDiff(d, base);
+          var ct = chipText(diff);
+          if(ct !== cache.chip){
+            cache.chip = ct;
+            refs.dayChip.textContent = ct;
+            refs.dayChip.style.display = 'inline-block';
+          }
+        }
+      }
+    };
+    return view;
+  }
+
+  /* ---------- 状态 ---------- */
+  var STORE_KEY = 'dial-clocks-v1';
+  /* file:// 双击打开 = 本地模式（写 data.js）；http/https = 在线模式（提交到 GitHub） */
+  var IS_ONLINE = (location.protocol === 'http:' || location.protocol === 'https:');
+  var cfgScript = document.getElementById('embedded-config');
+
+  /* 文件里内嵌的配置（点「下载带数据的文件」时会被写进新文件的这一段） */
+  function readEmbedded(){
+    try{ return JSON.parse(cfgScript.textContent || '{}') || {}; }catch(e){ return {}; }
+  }
+  function writeEmbedded(obj){
+    if(!cfgScript) return;
+    cfgScript.textContent = JSON.stringify(obj).replace(/</g, '\\u003c');
+  }
+
+  var embedded = readEmbedded();
+  var localStore = (function(){
+    try{ return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; }catch(e){ return {}; }
+  })();
+  /* 三个来源按 savedAt 取最新：同目录 data.js / 文件内嵌 / 本机浏览器 */
+  var fileData = (typeof window.__CLOCK_DATA__ === 'object' && window.__CLOCK_DATA__) ? window.__CLOCK_DATA__ : null;
+  var picks = [fileData, embedded, localStore].filter(function(o){ return o && typeof o === 'object'; });
+  picks.sort(function(a, b){ return (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0); });
+  var store = picks.length ? picks[0] : {};
+  var fromFile = (Number(store.savedAt) || 0) > (Number(localStore.savedAt) || 0);
+
+  var notes = store.notes || {};
+  var cities = store.cities || {};
+  var offsets = store.offsets || {};
+  var offsetMs = Number(store.baseOffsetMs) || 0;   // ② 基准相对真实时间的偏移
+
+  function currentConfig(){
+    return {
+      v:1, savedAt:Date.now(),
+      notes:notes, cities:cities, offsets:offsets, baseOffsetMs:offsetMs
+    };
+  }
+  function persist(){
+    var cfg = currentConfig();
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); }catch(e){}
+    writeEmbedded(cfg);
+    queueFileWrite();          // 关联了 data.js 的话，自动写回文件
+    queueGhPush();             // 配置了云端同步的话，自动提交到 GitHub
+  }
+  if(fromFile) persist();   // 把文件里的配置同步进本机浏览器
+
+  var dragging = false, dragMode = 'minute';
+
+  /* 备注名字尽量用大字号；名字太长时逐步缩小到刚好放得下，绝不被裁掉 */
+  var measureCtx = document.createElement('canvas').getContext('2d');
+  function textWidth(txt, size){
+    measureCtx.font = '800 ' + size + 'px "PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif';
+    return measureCtx.measureText(txt).width;
+  }
+  function fitNote(input){
+    if(!input) return;
+    var base = window.innerWidth <= 640 ? 18 : 21;
+    var size = base;
+    input.style.fontSize = base + 'px';
+    var txt = input.value;
+    if(!txt) return;
+    var avail = input.clientWidth - 8;
+    if(avail <= 0) return;   // 尚未插入 DOM，等 fitAllNotes 再算
+    while(size > 12 && textWidth(txt, size) > avail){
+      size -= 1;
+      input.style.fontSize = size + 'px';
+    }
+  }
+  function fitAllNotes(){
+    document.querySelectorAll('.note-title').forEach(fitNote);
+  }
+  var fitTimer = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitAllNotes, 140);
+  });
+
+  var views = [];
+  views.push(makeView({no:1, kind:'local', name:'本地实时', primary:true, note:notes[1] || ''}));
+  views.push(makeView({no:2, kind:'base',  name:'基准时钟 · 可拨动', primary:true, note:notes[2] || ''}));
+  document.getElementById('slot1').appendChild(views[0].el);
+  document.getElementById('slot2').appendChild(views[1].el);
+
+  var localUtc = -new Date().getTimezoneOffset()/60;
+  var cityPresets = [
+    {name:'伦敦', utc:0}, {name:'迪拜', utc:4}, {name:'东京', utc:9},
+    {name:'纽约', utc:-5}, {name:'悉尼', utc:10}
+  ];
+  var worldViews = cityPresets.map(function(c, i){
+    var no = i + 3;
+    var off = (typeof offsets[no] === 'number') ? offsets[no] : (c.utc - localUtc);
+    var v = makeView({no:no, kind:'world', name:cities[no] || c.name, offset:off, note:notes[no] || ''});
+    views.push(v);
+    document.getElementById('worldGrid').appendChild(v.el);
+    return v;
+  });
+
+  setTimeout(fitAllNotes, 60);
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(fitAllNotes); }
+
+  /* ---------- 联动 ---------- */
+  function updatePanel(){ /* 基准钟卡片不再显示偏移文案 */ }
+  function pulseWorld(){
+    worldViews.forEach(function(v){
+      v.el.classList.remove('pulse');
+      void v.el.offsetWidth;
+      v.el.classList.add('pulse');
+    });
+  }
+
+  /* ---------- 世界时钟控件 ---------- */
+  worldViews.forEach(function(v){
+    var cfg = v.cfg;
+    v.el.addEventListener('click', function(e){
+      var b = e.target.closest('[data-act]');
+      if(!b) return;
+      cfg.offset = Math.max(-24, Math.min(24, cfg.offset + (b.dataset.act === 'plus' ? 1 : -1)));
+      if(Math.abs(cfg.offset) < 0.001) cfg.offset = 0;
+      v.refs.numInput.value = cfg.offset;
+      v.refs.eq.textContent = eqText(cfg.offset);
+      offsets[cfg.no] = cfg.offset;
+      persist();
+      pulseWorld();
+    });
+    v.refs.numInput.addEventListener('change', function(){
+      var n = parseFloat(this.value);
+      if(isNaN(n)) n = 0;
+      cfg.offset = Math.max(-24, Math.min(24, n));
+      this.value = cfg.offset;
+      v.refs.eq.textContent = eqText(cfg.offset);
+      offsets[cfg.no] = cfg.offset;
+      persist();
+      pulseWorld();
+    });
+  });
+
+  /* ---------- ② 表盘拨动（时针 / 分针都可直接抓） ---------- */
+  var baseSvg = views[1].svg;
+
+  function pointFromEvent(e){
+    var r = baseSvg.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width * VB;
+    var y = (e.clientY - r.top) / r.height * VB;
+    return {x:x, y:y, dx:x-CX, dy:y-CY, dist:Math.hypot(x-CX, y-CY)};
+  }
+  function segDist(px, py, ax, ay, bx, by){
+    var vx = bx-ax, vy = by-ay, len2 = vx*vx + vy*vy;
+    var t = len2 ? ((px-ax)*vx + (py-ay)*vy)/len2 : 0;
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    return Math.hypot(px-(ax+t*vx), py-(ay+t*vy));
+  }
+  function angleFromPoint(p){
+    return norm(Math.atan2(p.dy, p.dx) * 180/Math.PI + 90, 360);
+  }
+  function handAngles(){
+    var d = new Date(Date.now() + offsetMs);
+    return {
+      hour: (d.getHours()%12 + d.getMinutes()/60 + d.getSeconds()/3600) * 30,
+      minute: (d.getMinutes() + d.getSeconds()/60) * 6
+    };
+  }
+  // 先判断有没有抓到指针本体（离针身足够近），抓不到再按半径分区
+  function pickHand(p){
+    var ang = handAngles();
+    var hTip = pt(52, ang.hour), mTip = pt(68, ang.minute);
+    var dH = segDist(p.x, p.y, CX, CY, hTip[0], hTip[1]);
+    var dM = segDist(p.x, p.y, CX, CY, mTip[0], mTip[1]);
+    var grab = 13;
+    if(dH <= grab || dM <= grab) return dH <= dM ? 'hour' : 'minute';
+    return p.dist < 46 ? 'hour' : 'minute';
+  }
+  var dragPrevDeg = 0;
+  function applyDrag(e){
+    var deg = angleFromPoint(pointFromEvent(e));
+    var delta = ((deg - dragPrevDeg + 540) % 360) - 180;   // 归一化到 -180..180
+    dragPrevDeg = deg;
+    if(dragMode === 'hour'){
+      offsetMs += delta / 30 * 3600000;      // 30° = 1 小时
+    } else {
+      offsetMs += delta / 6 * 60000;         // 6° = 1 分钟
+    }
+    updatePanel();
+  }
+  baseSvg.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    var p = pointFromEvent(e);
+    dragMode = pickHand(p);
+    dragPrevDeg = angleFromPoint(p);
+    dragging = true;
+    baseSvg.classList.add('dragging');
+    baseSvg.classList.toggle('mode-hour', dragMode === 'hour');
+    baseSvg.classList.toggle('mode-minute', dragMode === 'minute');
+    try{ baseSvg.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  baseSvg.addEventListener('pointermove', function(e){
+    if(dragging){ applyDrag(e); return; }
+    var m = pickHand(pointFromEvent(e));
+    baseSvg.classList.toggle('hover-hour', m === 'hour');
+    baseSvg.classList.toggle('hover-minute', m === 'minute');
+  });
+  baseSvg.addEventListener('pointerleave', function(){
+    baseSvg.classList.remove('hover-hour', 'hover-minute');
+  });
+  function endDrag(e){
+    if(!dragging) return;
+    dragging = false;
+    offsetMs = Math.round(offsetMs/1000)*1000;
+    baseSvg.classList.remove('dragging', 'mode-hour', 'mode-minute', 'hover-hour', 'hover-minute');
+    try{ baseSvg.releasePointerCapture(e.pointerId); }catch(err){}
+    updatePanel();
+    persist();
+    pulseWorld();
+  }
+  baseSvg.addEventListener('pointerup', endDrag);
+  baseSvg.addEventListener('pointercancel', endDrag);
+  // 双击表盘 = 回到现在（原来靠卡片上的「↺ 现在」按钮，按钮已移除）
+  baseSvg.addEventListener('dblclick', function(){
+    offsetMs = 0;
+    updatePanel();
+    persist();
+    pulseWorld();
+  });
+
+  /* ---------- 换电脑：把设置写进文件 / 复制文本 / 粘贴导入 ---------- */
+  function buildStandaloneHtml(){
+    persist();                       // 先把最新配置写进内嵌 script
+    var clone = document.documentElement.cloneNode(true);
+    ['slot1', 'slot2', 'worldGrid'].forEach(function(id){
+      var n = clone.querySelector('#' + id);
+      if(n) n.innerHTML = '';        // 清掉运行时生成的卡片，避免打开后重复
+    });
+    // 单文件版不依赖同目录 data.js，去掉引用，彻底自成一体
+    Array.prototype.forEach.call(clone.querySelectorAll('script[src]'), function(n){
+      if(/data\.js$/.test(n.getAttribute('src') || '')) n.parentNode.removeChild(n);
+    });
+    return '<!DOCTYPE html>\n' + clone.outerHTML;
+  }
+
+  var btnSaveData = document.getElementById('btnSaveData');
+  var btnSaveFile = document.getElementById('btnSaveFile');
+  var btnCopyCfg = document.getElementById('btnCopyCfg');
+  var btnImportCfg = document.getElementById('btnImportCfg');
+
+  function flash(btn, text){
+    if(!btn) return;
+    var old = btn.textContent;
+    btn.textContent = text;
+    btn.classList.add('done');
+    setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1800);
+  }
+
+  function downloadText(text, filename, mime){
+    var blob = new Blob([text], {type: (mime || 'text/plain') + ';charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+  }
+
+  /* 保存数据到文件夹：生成 data.js，放进 index.html 同目录即生效 */
+  if(btnSaveData){
+    btnSaveData.addEventListener('click', function(){
+      try{
+        var cfg = currentConfig();
+        persist();
+        var text = '/* 圆盘时钟数据 · 由页面生成，请与 index.html 放在同一文件夹 */\n' +
+                   'window.__CLOCK_DATA__ = ' + JSON.stringify(cfg, null, 2) + ';\n';
+        downloadText(text, 'data.js', 'text/javascript');
+        flash(btnSaveData, '✓ 已下载 data.js');
+      }catch(err){
+        alert('保存失败：' + err.message + '\n可以改用「复制配置文本」。');
+      }
+    });
+  }
+
+  if(btnSaveFile){
+    btnSaveFile.addEventListener('click', function(){
+      try{
+        var html = buildStandaloneHtml();
+        downloadText(html, 'index.html', 'text/html');
+        flash(btnSaveFile, '✓ 已下载');
+      }catch(err){
+        alert('下载失败：' + err.message + '\n可以改用「复制配置文本」。');
+      }
+    });
+  }
+
+  if(btnCopyCfg){
+    btnCopyCfg.addEventListener('click', function(){
+      var txt = JSON.stringify(currentConfig());
+      var ok = function(){ flash(btnCopyCfg, '✓ 已复制'); };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(ok, fallback);
+      } else { fallback(); }
+      function fallback(){
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var done = false;
+        try{ done = document.execCommand('copy'); }catch(e){}
+        ta.remove();
+        if(done){ ok(); }
+        else{ window.prompt('自动复制失败，请手动复制下面全部内容：', txt); }
+      }
+    });
+  }
+
+  if(btnImportCfg){
+    btnImportCfg.addEventListener('click', function(){
+      var txt = window.prompt('把之前「复制配置文本」得到的内容整段粘贴到这里：', '');
+      if(!txt) return;
+      try{
+        var obj = JSON.parse(txt.trim());
+        if(!obj || typeof obj !== 'object') throw new Error('格式不对');
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          v:1, savedAt:Date.now(),
+          notes:obj.notes || {}, cities:obj.cities || {},
+          offsets:obj.offsets || {}, baseOffsetMs:Number(obj.baseOffsetMs) || 0
+        }));
+        location.reload();
+      }catch(e){
+        alert('内容格式不对，请确认复制了完整的一段（以 { 开头、以 } 结尾）。');
+      }
+    });
+  }
+
+  /* ---------- 关联 data.js：改完自动写回文件 ---------- */
+  var dirHandle = null;        // 已授权的文件夹句柄
+  var savedHandle = null;      // 从 IndexedDB 恢复、但还没拿到写权限的句柄
+  var writeTimer = null;
+  var lastKey = '';            // 上次真正写进文件的数据指纹
+  var autoState = document.getElementById('autoState');
+  var btnLinkData = document.getElementById('btnLinkData');
+
+  function stamp(ms){
+    var d = new Date(ms);
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function dataJsText(cfg){
+    return '/* ============================================================\n' +
+           '   圆盘时钟 · 数据文件\n' +
+           '   由页面自动写入，必须和 index.html 放在同一个文件夹。\n' +
+           '   想手动改人名也可以，但要把下面的 savedAt 改成更大的数字，\n' +
+           '   否则页面会认为它比浏览器里的旧。\n' +
+           '   ============================================================ */\n' +
+           'window.__CLOCK_DATA__ = ' + JSON.stringify(cfg, null, 2) + ';\n';
+  }
+  function cfgKey(cfg){
+    return JSON.stringify({n:cfg.notes, c:cfg.cities, o:cfg.offsets, b:cfg.baseOffsetMs});
+  }
+  function setAutoState(kind, text){
+    if(!autoState) return;
+    autoState.textContent = text;
+    autoState.className = 'bk-status' + (kind ? ' ' + kind : '');
+  }
+
+  function idbOpen(){
+    return new Promise(function(res, rej){
+      var req = indexedDB.open('clock-fs', 1);
+      req.onupgradeneeded = function(){ req.result.createObjectStore('h'); };
+      req.onsuccess = function(){ res(req.result); };
+      req.onerror = function(){ rej(req.error); };
+    });
+  }
+  function idbSet(k, v){
+    return idbOpen().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction('h', 'readwrite');
+        tx.objectStore('h').put(v, k);
+        tx.oncomplete = function(){ res(); };
+        tx.onerror = function(){ rej(tx.error); };
+      });
+    });
+  }
+  function idbGet(k){
+    return idbOpen().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction('h', 'readonly');
+        var rq = tx.objectStore('h').get(k);
+        rq.onsuccess = function(){ res(rq.result || null); };
+        rq.onerror = function(){ rej(rq.error); };
+      });
+    });
+  }
+
+  /* 真正写文件；返回 'ok' / 'same' / 'fail' */
+  function writeNow(){
+    if(!dirHandle) return Promise.resolve('fail');
+    var cfg = currentConfig();
+    var key = cfgKey(cfg);
+    if(key === lastKey) return Promise.resolve('same');
+    return dirHandle.getFileHandle('data.js', {create:true})
+      .then(function(fh){ return fh.createWritable(); })
+      .then(function(w){
+        return w.write(dataJsText(cfg)).then(function(){ return w.close(); });
+      })
+      .then(function(){
+        lastKey = key;
+        setAutoState('on', '✓ 自动保存中 · ' + stamp(Date.now()) + ' 已自动替换 data.js');
+        return 'ok';
+      })
+      .catch(function(err){
+        var name = (err && err.name) || String(err);
+        if(name === 'NotAllowedError' || name === 'SecurityError'){
+          dirHandle = null;
+          setAutoState('warn', '写入被浏览器拦截，点「关联 data.js」重新授权一次');
+        } else {
+          setAutoState('warn', '写入失败（' + name + '），可用「保存数据到文件夹」');
+        }
+        return 'fail';
+      });
+  }
+  function queueFileWrite(){
+    if(!dirHandle) return;
+    clearTimeout(writeTimer);
+    writeTimer = setTimeout(function(){ writeNow(); }, 600);
+  }
+
+  function enableAuto(handle){
+    dirHandle = handle;
+    if(btnLinkData){
+      btnLinkData.textContent = '✓ 已关联 · 改动自动替换';
+      btnLinkData.classList.add('done');
+    }
+    writeNow().then(function(r){
+      if(r === 'same') setAutoState('on', '✓ 已关联 data.js · 之后改动自动替换，不用再选');
+    });
+  }
+
+  function pickFolder(){
+    window.showDirectoryPicker({id:'clock-folder', mode:'readwrite'}).then(function(h){
+      return h.getFileHandle('index.html').then(function(){ return h; }, function(){ return null; });
+    }).then(function(h){
+      if(!h){
+        setAutoState('warn', '未关联：请选中放着 index.html 的那个文件夹');
+        alert('请选择包含 index.html 的那个「圆盘时钟」文件夹，而不是别的目录。');
+        return;
+      }
+      lastKey = '';
+      /* 记不住句柄也不影响本次自动保存，只是下次打开要重新选一次 */
+      return idbSet('datajs-dir', h).catch(function(){}).then(function(){
+        return enableAuto(h);
+      });
+    }).catch(function(err){
+      var name = (err && err.name) || String(err);
+      if(name === 'AbortError') return;              // 用户点了取消
+      setAutoState('warn', '关联失败（' + name + '）');
+    });
+  }
+
+  if(btnLinkData && !IS_ONLINE){
+    if(!window.showDirectoryPicker){
+      btnLinkData.style.display = 'none';
+      setAutoState('', '此浏览器不支持自动写文件，请用「保存数据到文件夹」');
+    } else {
+      btnLinkData.addEventListener('click', function(){
+        if(savedHandle){
+          var h = savedHandle;
+          savedHandle = null;
+          h.requestPermission({mode:'readwrite'}).then(function(p){
+            if(p === 'granted'){ lastKey = ''; enableAuto(h); }
+            else { setAutoState('warn', '未授权，自动保存没有开启（可再点一次按钮）'); }
+          }, function(){ pickFolder(); });
+          return;
+        }
+        pickFolder();
+      });
+
+      /* 打开页面时尝试恢复上次的关联 */
+      idbGet('datajs-dir').then(function(h){
+        if(!h){ setAutoState('', '自动保存未开启 · 首次点「关联 data.js」选一次文件夹'); return; }
+        return h.queryPermission({mode:'readwrite'}).then(function(p){
+          if(p === 'granted'){ enableAuto(h); }
+          else { savedHandle = h; setAutoState('warn', '点「关联 data.js」确认一次授权（不会再选文件夹）'); }
+        });
+      }).catch(function(){
+        setAutoState('', '自动保存未开启 · 首次点「关联 data.js」选一次文件夹');
+      });
+    }
+  }
+
+  /* ---------- 云端同步：把 data.js 直接提交到 GitHub 仓库 ---------- */
+  var GH_KEY = 'clock-gh-v1';
+  var ghBooted = false, ghPulled = false, ghBusy = false, ghPending = false;
+  var ghTimer = null, ghLastKey = '';
+  var ghDialog = document.getElementById('ghDialog');
+  var btnGhSync = document.getElementById('btnGhSync');
+
+  function ghCfg(){
+    try{ return JSON.parse(localStorage.getItem(GH_KEY) || '{}') || {}; }catch(e){ return {}; }
+  }
+  function ghSetCfg(c){ try{ localStorage.setItem(GH_KEY, JSON.stringify(c)); }catch(e){} }
+  function ghReady(){ var c = ghCfg(); return !!(c.owner && c.repo && c.token); }
+  function ghBranch(){ var c = ghCfg(); return c.branch || 'main'; }
+  function ghFilePath(){ var c = ghCfg(); return c.path || 'data.js'; }
+  function ghApiUrl(){
+    var c = ghCfg();
+    return 'https://api.github.com/repos/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) +
+           '/contents/' + ghFilePath().split('/').map(encodeURIComponent).join('/');
+  }
+  function ghHeaders(){
+    return { 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + ghCfg().token };
+  }
+  function mergeObj(a, b){
+    var o = {}, k;
+    for(k in a){ if(Object.prototype.hasOwnProperty.call(a, k)) o[k] = a[k]; }
+    for(k in b){ if(Object.prototype.hasOwnProperty.call(b, k)) o[k] = b[k]; }
+    return o;
+  }
+  function b64enc(str){
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64dec(b64){
+    var bin = atob(String(b64).replace(/\s+/g, '')), arr = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(arr);
+  }
+  function parseDataText(txt){
+    var i = txt.indexOf('{'), j = txt.lastIndexOf('}');
+    if(i < 0 || j < 0) return null;
+    try{ return JSON.parse(txt.slice(i, j + 1)); }catch(e){ return null; }
+  }
+  function normCfg(o){
+    return { v:1, savedAt:Number(o && o.savedAt) || 0,
+      notes:(o && o.notes) || {}, cities:(o && o.cities) || {},
+      offsets:(o && o.offsets) || {}, baseOffsetMs:Number(o && o.baseOffsetMs) || 0 };
+  }
+
+  function ghGetFile(){
+    return fetch(ghApiUrl() + '?ref=' + encodeURIComponent(ghBranch()), { headers: ghHeaders(), cache:'no-store' })
+      .then(function(r){
+        if(r.status === 404) return null;
+        if(r.status === 401 || r.status === 403) throw new Error('令牌无效或没有这个仓库的权限（HTTP ' + r.status + '）');
+        if(!r.ok) throw new Error('读取失败（HTTP ' + r.status + '）');
+        return r.json();
+      });
+  }
+  function ghPutFile(text, sha){
+    var body = {
+      message: 'clock: 更新备注与时差 ' + new Date().toLocaleString('zh-CN'),
+      content: b64enc(text),
+      branch: ghBranch()
+    };
+    if(sha) body.sha = sha;
+    return fetch(ghApiUrl(), {
+      method:'PUT',
+      headers: mergeObj({ 'Content-Type':'application/json' }, ghHeaders()),
+      body: JSON.stringify(body)
+    }).then(function(r){
+      if(r.status === 409) throw new Error('conflict');
+      if(r.status === 401 || r.status === 403) throw new Error('令牌无效或权限不足（HTTP ' + r.status + '）');
+      if(!r.ok){
+        return r.text().then(function(t){
+          var m = '提交失败（HTTP ' + r.status + '）';
+          try{ var j = JSON.parse(t); if(j && j.message) m += '：' + j.message; }catch(e){}
+          throw new Error(m);
+        });
+      }
+      return r.json();
+    });
+  }
+
+  /* 云端比本地新 → 采用云端（写进本机浏览器后重载一次） */
+  function adoptRemote(remote){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(normCfg(remote))); }catch(e){}
+    location.reload();
+  }
+
+  function ghFlush(retried){
+    if(!ghReady()) return Promise.resolve('off');
+    if(ghBusy){ ghPending = true; return Promise.resolve('queued'); }
+    var cfg = currentConfig();
+    var key = cfgKey(cfg);
+    if(key === ghLastKey && !retried){
+      setAutoState('on', '☁ 已同步 · ' + stamp(Date.now()) + ' 数据已是最新');
+      return Promise.resolve('same');
+    }
+    ghBusy = true;
+    setAutoState('', '☁ 正在同步…');
+    return ghGetFile().then(function(meta){
+      if(meta && meta.content){
+        var remote = parseDataText(b64dec(meta.content));
+        if(remote && (Number(remote.savedAt) || 0) > (Number(cfg.savedAt) || 0) + 1500){
+          ghBusy = false;
+          setAutoState('warn', '☁ 云端有更新的数据，正在载入…');
+          adoptRemote(remote);
+          throw new Error('云端有更新的数据，已自动载入');
+        }
+      }
+      return ghPutFile(dataJsText(cfg), meta && meta.sha);
+    }).then(function(){
+      ghBusy = false;
+      ghLastKey = key;
+      setAutoState('on', '☁ 已同步 · ' + stamp(Date.now()) + ' 已提交到 GitHub');
+      if(ghPending){ ghPending = false; queueGhPush(); }
+      return 'ok';
+    }).catch(function(err){
+      ghBusy = false;
+      var msg = (err && err.message) || String(err);
+      if(msg === 'conflict' && !retried){ return ghFlush(true); }
+      setAutoState('warn', '☁ 同步失败：' + msg);
+      ghPending = false;
+      return 'fail';
+    });
+  }
+
+  function queueGhPush(){
+    if(!ghBooted || !ghReady()) return;
+    clearTimeout(ghTimer);
+    ghTimer = setTimeout(function(){
+      if(!ghPulled){ ghPending = true; return; }   // 首次拉取还没结束，先记下
+      ghFlush(false);
+    }, 1200);
+  }
+
+  function ghBootPull(){
+    if(!ghReady()){
+      setAutoState('', '云同步未开启 · 点「☁ 云端同步」填一次即可');
+      ghPulled = true;
+      return;
+    }
+    ghGetFile().then(function(meta){
+      if(!meta || !meta.content){
+        ghPulled = true;
+        setAutoState('warn', '☁ 仓库里还没有 ' + ghFilePath() + '，改一下备注就会自动创建');
+        return;
+      }
+      var remote = parseDataText(b64dec(meta.content));
+      if(!remote){ ghPulled = true; setAutoState('warn', '☁ data.js 内容格式不对，暂时无法读取'); return; }
+      var remoteCfg = normCfg(remote);
+      var localSaved = Number(store.savedAt) || 0;
+      if(remoteCfg.savedAt > localSaved + 1500){
+        setAutoState('', '☁ 正在载入云端最新数据…');
+        adoptRemote(remoteCfg);
+        return;
+      }
+      ghLastKey = cfgKey(remoteCfg);
+      ghPulled = true;
+      setAutoState('on', '☁ 云端同步已开启 · ' + stamp(remoteCfg.savedAt || Date.now()) + ' 已是最新');
+      if(ghPending){ ghPending = false; queueGhPush(); }
+    }).catch(function(err){
+      ghPulled = true;
+      setAutoState('warn', '☁ 云端读取失败：' + ((err && err.message) || err));
+    });
+  }
+
+  function ghMsg(text, kind){
+    var el = document.getElementById('ghMsg');
+    if(!el) return;
+    el.textContent = text || '';
+    el.className = 'gh-msg' + (kind ? ' ' + kind : '');
+  }
+  function ghFillForm(){
+    var c = ghCfg();
+    document.getElementById('ghOwner').value = c.owner || '';
+    document.getElementById('ghRepo').value = c.repo || '';
+    document.getElementById('ghBranch').value = c.branch || 'main';
+    document.getElementById('ghPath').value = c.path || 'data.js';
+    document.getElementById('ghToken').value = c.token || '';
+  }
+  function ghReadForm(){
+    return {
+      owner: document.getElementById('ghOwner').value.trim().replace(/^@/, ''),
+      repo: document.getElementById('ghRepo').value.trim().replace(/\.git$/, ''),
+      branch: document.getElementById('ghBranch').value.trim() || 'main',
+      path: document.getElementById('ghPath').value.trim().replace(/^\/+/, '') || 'data.js',
+      token: document.getElementById('ghToken').value.trim()
+    };
+  }
+
+  if(btnGhSync && ghDialog){
+    btnGhSync.addEventListener('click', function(){
+      ghFillForm();
+      ghMsg(ghReady() ? '当前已开启同步，可修改后重新保存。' : '');
+      if(ghDialog.showModal) ghDialog.showModal(); else ghDialog.setAttribute('open', '');
+    });
+    document.getElementById('ghClose').addEventListener('click', function(){
+      if(ghDialog.close) ghDialog.close(); else ghDialog.removeAttribute('open');
+    });
+    document.getElementById('ghTest').addEventListener('click', function(){
+      var c = ghReadForm();
+      if(!c.owner || !c.repo || !c.token){ ghMsg('用户名、仓库名、Token 三项都必须填。', 'err'); return; }
+      var old = ghCfg();
+      ghSetCfg(c);
+      ghMsg('正在测试连接…');
+      ghGetFile().then(function(meta){
+        if(meta){
+          ghMsg('✓ 连接成功，已找到 ' + c.path + '（' + Math.max(1, Math.round((meta.size || 0) / 1024)) + ' KB）', 'ok');
+        } else {
+          ghMsg('✓ 连接成功，仓库里还没有 ' + c.path + '；点「保存并立即同步」会自动创建。', 'ok');
+        }
+        ghSetCfg(old);
+      }).catch(function(err){
+        ghSetCfg(old);
+        ghMsg('✗ ' + ((err && err.message) || err), 'err');
+      });
+    });
+    document.getElementById('ghSave').addEventListener('click', function(){
+      var c = ghReadForm();
+      if(!c.owner || !c.repo || !c.token){ ghMsg('用户名、仓库名、Token 三项都必须填。', 'err'); return; }
+      ghSetCfg(c);
+      ghPulled = true;
+      ghLastKey = '';
+      ghMsg('正在同步…');
+      ghFlush(false).then(function(r){
+        if(r === 'ok') ghMsg('✓ 已同步到 ' + c.owner + '/' + c.repo + ' · ' + c.path + '，之后改动会自动提交。', 'ok');
+        else if(r === 'off') ghMsg('还没填完整，无法同步。', 'err');
+        else if(r === 'fail') ghMsg('同步失败，原因看页面底部状态条。', 'err');
+      });
+    });
+    document.getElementById('ghClear').addEventListener('click', function(){
+      try{ localStorage.removeItem(GH_KEY); }catch(e){}
+      setAutoState('', '云同步已关闭（数据仍保存在本机浏览器）');
+      ghMsg('已关闭云端同步。');
+      ghPulled = true;
+      ghLastKey = '';
+    });
+  }
+
+  /* ---------- 按运行环境切换：在线版走云端同步，本地文件走 data.js ---------- */
+  var bkHint = document.getElementById('bkHint');
+  ghBooted = true;
+  if(IS_ONLINE){
+    if(btnLinkData) btnLinkData.style.display = 'none';
+    if(btnSaveData) btnSaveData.style.display = 'none';
+    if(bkHint){
+      bkHint.innerHTML = '在线版的数据先存在<b>本机浏览器</b>；点「☁ 云端同步」填一次 GitHub 用户名 / 仓库名 / Token，' +
+        '之后每次改人名、改时差都会自动提交到仓库里的 <code>data.js</code>，换电脑打开同一个网址会自动拉到最新数据。' +
+        '想手动备份，用「⤓ 下载单文件」或「⧉ 复制配置文本」。';
+    }
+    ghBootPull();
+  } else {
+    if(btnGhSync) btnGhSync.style.display = 'none';
+    if(bkHint){
+      bkHint.innerHTML = '数据文件 <b>data.js</b> 用相对路径 <code>./data.js</code> 放在 index.html 同目录，整个文件夹复制到哪里都能读到。' +
+        '<b>只有第一次</b>点「关联 data.js」需要你指一下本文件夹（浏览器不允许网页自己指定路径），以后改人名、改时差都会自动替换 data.js，' +
+        '<b>不用再选、也不用再点保存</b>。若手动兜底，用「保存数据到文件夹」下载后覆盖旧的；只想带走一个文件，就用「下载单文件」。';
+    }
+  }
+
+  /* ---------- 主循环 ---------- */
+  function loop(){
+    var now = Date.now();
+    views[0].render(new Date(now), null);
+    var base = new Date(now + offsetMs);
+    views[1].render(base, null);
+    worldViews.forEach(function(v){
+      v.render(new Date(now + offsetMs + v.cfg.offset*3600000), base);
+    });
+    requestAnimationFrame(loop);
+  }
+  updatePanel();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
